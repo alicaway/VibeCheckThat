@@ -9,12 +9,12 @@ The detector is a Transformer encoder trained from scratch in TensorFlow (EE8223
 | File | Purpose |
 | --- | --- |
 | `index.html`, `style.css`, `app.js` | The page and the in-browser tokenizer + inference |
-| `ai_text_detector.onnx` | The trained model (input: `token_ids` int64 `[batch, 256]`, output: P(AI)) |
-| `vocab.json` | `{"max_len": 256, "vocab": [...]}`: the 20,000-token `TextVectorization` vocabulary saved by the training notebook (index 0 = padding, 1 = `[UNK]`). It must come from the same training run as the `.onnx` file. |
+| `ai_text_detector.onnx` | The trained model (input: `token_ids` int64 `[batch, 512]`, output: P(AI)) |
+| `vocab.json` | `{"max_len": 512, "vocab": [...]}`: the 20,000-token `TextVectorization` vocabulary saved by the training notebook (index 0 = padding, 1 = `[UNK]`). It must come from the same training run as the `.onnx` file. |
 
 ## Preprocessing
 
-`app.js` reproduces Keras's default `TextVectorization`: lowercase, remove ASCII punctuation only (curly quotes, accents and emoji are kept, because the vocabulary contains tokens like `don’t`), split on ASCII whitespace, map words to vocabulary ids (unknown words become 1), then pad or truncate to 256 tokens. The text is labelled AI when P(AI) > 0.5, as in the notebook.
+`app.js` reproduces Keras's default `TextVectorization`: lowercase, remove ASCII punctuation only (curly quotes, accents and emoji are kept, because the vocabulary contains tokens like `don’t`), split on ASCII whitespace, map words to vocabulary ids (unknown words become 1), then pad or truncate to `max_len` (512) tokens. The text is labelled AI when P(AI) > 0.5, as in the notebook.
 
 If the tokenization or vocabulary does not match training exactly, the model sees mostly unknown or wrong words and answers "Human" for almost everything.
 

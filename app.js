@@ -1,9 +1,9 @@
 // VibeCheckThat: runs ai_text_detector.onnx in the browser.
 // Preprocessing mirrors ai_text_transformer.ipynb exactly: the default Keras
 // TextVectorization (standardize="lower_and_strip_punctuation", split="whitespace",
-// max_tokens=20000, output_sequence_length=256) -> int64 token ids.
+// max_tokens=20000, output_sequence_length=512) -> int64 token ids.
 
-let MAX_LEN = 256;    // overwritten by "max_len" in vocab.json
+let MAX_LEN = 512;    // overwritten by "max_len" in vocab.json
 const MIN_WORDS = 50; // the notebook dropped training texts shorter than this
 const THRESHOLD = 0.5; // the notebook predicts AI when P(AI) > 0.5
 const MODEL_URL = "ai_text_detector.onnx";
@@ -43,11 +43,12 @@ async function loadAll() {
   try {
     const vocabRes = await fetch(VOCAB_URL);
     if (!vocabRes.ok) throw new Error(`Could not load ${VOCAB_URL} (HTTP ${vocabRes.status}).`);
-    // The notebook saves {"max_len": 256, "vocab": ["", "[UNK]", "the", ...]}; a bare list also works.
+    // The notebook saves {"max_len": 512, "vocab": ["", "[UNK]", "the", ...]}; a bare list also works.
     const data = await vocabRes.json();
     const vocab = Array.isArray(data) ? data : data.vocab;
     if (!Array.isArray(vocab)) throw new Error(`${VOCAB_URL} has no "vocab" list.`);
     if (data.max_len) MAX_LEN = data.max_len;
+    $("max-len").textContent = MAX_LEN;
     vocabIndex = new Map();
     vocab.forEach((tok, i) => { if (i >= 2) vocabIndex.set(tok, i); });
 
