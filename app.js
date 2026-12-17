@@ -1,37 +1,29 @@
 // VibeCheckThat: runs ai_text_detector.onnx in the browser.
-// Preprocessing mirrors the training notebook exactly:
-//   clean_text() -> Keras TextVectorization(standardize="lower_and_strip_punctuation",
-//   output_sequence_length=256, max_tokens=20000) -> int64 token ids.
+// Preprocessing mirrors ai_text_transformer.ipynb exactly: the default Keras
+// TextVectorization (standardize="lower_and_strip_punctuation", split="whitespace",
+// max_tokens=20000, output_sequence_length=256) -> int64 token ids.
 
-const MAX_LEN = 256;
-const MIN_WORDS = 20; // the model was trained only on texts with >= 20 words
+let MAX_LEN = 256;    // overwritten by "max_len" in vocab.json
+const MIN_WORDS = 50; // the notebook dropped training texts shorter than this
+const THRESHOLD = 0.5; // the notebook predicts AI when P(AI) > 0.5
 const MODEL_URL = "ai_text_detector.onnx";
 const VOCAB_URL = "vocab.json";
-const CONFIG_URL = "config.json";
 
 let session = null;
 let vocabIndex = null; // Map token -> id
-let threshold = 0.5;
 
 const $ = (id) => document.getElementById(id);
 
-// Same as clean_text() in the notebook.
-function cleanText(t) {
-  return String(t)
-    .replace(/\r/g, " ")
-    .replace(/\n/g, " ")
-    .replace(/[^\x20-\x7E]/g, " ") // drop non-printable / non-ASCII chars
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-// Keras "lower_and_strip_punctuation": lowercase, then delete
-// [!"#$%&()\*\+,-\./:;<=>?@\[\\\]^_`{|}~'] then split on whitespace.
+// Keras "lower_and_strip_punctuation": Unicode lowercase, then delete only ASCII
+// punctuation [!"#$%&()\*\+,-\./:;<=>?@\[\\\]^_`{|}~'].
+// Non-ASCII characters are kept: the vocabulary has tokens such as "don’t" and "bogotá".
 const STRIP_RE = /[!"#$%&()*+,\-./:;<=>?@[\\\]^_`{|}~']/g;
+// TensorFlow splits on ASCII whitespace only, so a non-breaking space stays inside a token.
+const SPLIT_RE = /[ \t\n\r\v\f]+/;
 
 function tokenize(text) {
-  const std = cleanText(text).toLowerCase().replace(STRIP_RE, "");
-  return std.split(/\s+/).filter(Boolean);
+  const std = String(text).toLowerCase().replace(STRIP_RE, "");
+  return std.split(SPLIT_RE).filter(Boolean);
 }
 
 function encode(text) {
@@ -49,21 +41,20 @@ function encode(text) {
 
 async function loadAll() {
   try {
-    const [vocabRes, cfgRes] = await Promise.all([fetch(VOCAB_URL), fetch(CONFIG_URL).catch(() => null)]);
+    const vocabRes = await fetch(VOCAB_URL);
     if (!vocabRes.ok) throw new Error(`Could not load ${VOCAB_URL} (HTTP ${vocabRes.status}).`);
-    const vocab = await vocabRes.json(); // ["", "[UNK]", "the", ...]
+    // The notebook saves {"max_len": 256, "vocab": ["", "[UNK]", "the", ...]}; a bare list also works.
+    const data = await vocabRes.json();
+    const vocab = Array.isArray(data) ? data : data.vocab;
+    if (!Array.isArray(vocab)) throw new Error(`${VOCAB_URL} has no "vocab" list.`);
+    if (data.max_len) MAX_LEN = data.max_len;
     vocabIndex = new Map();
     vocab.forEach((tok, i) => { if (i >= 2) vocabIndex.set(tok, i); });
-
-    if (cfgRes && cfgRes.ok) {
-      const cfg = await cfgRes.json();
-      if (typeof cfg.threshold === "number") threshold = cfg.threshold;
-    }
 
     ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
     session = await ort.InferenceSession.create(MODEL_URL, { executionProviders: ["wasm"] });
 
-    $("thr-mark").style.left = `${threshold * 100}%`;
+    $("thr-mark").style.left = `${THRESHOLD * 100}%`;
     $("check").disabled = false;
     $("check").textContent = "Check";
   } catch (e) {
@@ -93,7 +84,7 @@ async function check() {
 }
 
 function showResult(pAI, nTokens, used, unk) {
-  const isAI = pAI >= threshold;
+  const isAI = pAI > THRESHOLD;
   const conf = isAI ? pAI : 1 - pAI;
   const v = $("verdict");
   v.textContent = isAI ? "Likely AI-generated" : "Likely human-written";
@@ -104,13 +95,13 @@ function showResult(pAI, nTokens, used, unk) {
   fill.style.background = isAI ? "var(--ai)" : "var(--human)";
 
   $("detail").textContent =
-    `P(AI) = ${(pAI * 100).toFixed(1)}% · decision threshold ${(threshold * 100).toFixed(0)}% · ` +
+    `P(AI) = ${(pAI * 100).toFixed(1)}% · decision threshold ${(THRESHOLD * 100).toFixed(0)}% · ` +
     `${(conf * 100).toFixed(1)}% confidence · ${used} of ${nTokens} words used` +
     (unk ? ` · ${unk} not in vocabulary` : "");
 
   const warn = $("warn");
   if (nTokens < MIN_WORDS) {
-    warn.textContent = `Only ${nTokens} words. The model was trained on texts of 20+ words, so short inputs are unreliable.`;
+    warn.textContent = `Only ${nTokens} words. The model was trained on essays of ${MIN_WORDS}+ words, so short inputs are unreliable.`;
     warn.hidden = false;
   } else {
     warn.hidden = true;
