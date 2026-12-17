@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VibeCheckThat: AI or Human?</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>VibeCheckThat</h1>
+      <p class="sub">Paste some text. A Transformer trained from scratch on human and AI-written essays guesses who wrote it.</p>
+    </header>
+
+    <label for="text" class="visually-hidden">Text to check</label>
+    <textarea id="text" rows="12" placeholder="Paste an essay or paragraph here (at least 20 words works best)…"></textarea>
+
+    <div class="row">
+      <span id="count" class="muted">0 words</span>
+      <div class="buttons">
+        <button id="clear" type="button" class="secondary">Clear</button>
+        <button id="check" type="button" disabled>Loading model…</button>
+      </div>
+    </div>
+
+    <section id="result" hidden aria-live="polite">
+      <div id="verdict"></div>
+      <div class="meter" aria-hidden="true">
+        <div class="meter-fill" id="fill"></div>
+        <div class="meter-threshold" id="thr-mark"></div>
+      </div>
+      <div class="meter-labels"><span>Human</span><span>AI</span></div>
+      <p id="detail" class="muted"></p>
+      <p id="warn" class="warn" hidden></p>
+    </section>
+
+    <p id="error" class="error" hidden></p>
+
+    <footer class="muted">
+      Runs entirely in your browser with ONNX Runtime Web. Your text never leaves this page.
+      Only the first 256 words are used. EE8223 Deep Learning course project.
+    </footer>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
